@@ -36,6 +36,20 @@ const testDevice: ScanDevice = {
   },
 };
 
+/** Gerät mit Einzug — der XP-7100 meldet zusätzlich --adf-mode. */
+const adfDevice: ScanDevice = {
+  ...testDevice,
+  id: "airscan:e0:XP-7100",
+  features: {
+    ...testDevice.features,
+    "--source": {
+      options: ["Flatbed", "ADF", "ADF Duplex"],
+      default: "Flatbed",
+    },
+    "--adf-mode": { options: ["Simplex", "Duplex"], default: "Simplex" },
+  },
+};
+
 const dokument = PRESETS[0];
 const foto = PRESETS[2];
 
@@ -196,6 +210,19 @@ describe("buildRequest", () => {
       resolution: 1200,
     });
     expect(request.pipeline).toBe("PNG");
+  });
+
+  it("sendet den übersteuerten Einzugsmodus", () => {
+    const request = buildRequest(adfDevice, dokument, { adfMode: "Duplex" });
+    expect(request.params.adfMode).toBe("Duplex");
+  });
+
+  it("sendet ohne Übersteuerung die Vorgabe des Geräts", () => {
+    expect(buildRequest(adfDevice, dokument).params.adfMode).toBe("Simplex");
+  });
+
+  it("sendet gar keinen Einzugsmodus, wenn das Gerät ihn nicht kennt", () => {
+    expect(buildRequest(testDevice, dokument).params.adfMode).toBeUndefined();
   });
 
   it("lässt Parameter weg, die das Gerät nicht kennt", () => {

@@ -153,6 +153,7 @@ export function buildRequest(
   overrides: Partial<{
     mode: string;
     source: string;
+    adfMode: string;
     resolution: number;
     pipeline: string;
   }> = {},
@@ -161,6 +162,8 @@ export function buildRequest(
   // Für die Quelle gibt es bewusst keine Vorliebe: ein ADF-Scan schlägt fehl,
   // wenn nichts eingelegt ist. Die Wahl trifft die Oberfläche sichtbar.
   const source = overrides.source ?? pickOption(device, "--source", []);
+  // Kennt das Gerät den Parameter nicht, bleibt er undefined und wird nicht gesendet.
+  const adfMode = overrides.adfMode ?? pickOption(device, "--adf-mode", []);
   const resolution = clampResolution(device, overrides.resolution ?? preset.resolution);
   const pipeline = overrides.pipeline ?? pickPipeline(device, preset.preferPdf);
 
@@ -170,6 +173,7 @@ export function buildRequest(
       resolution,
       ...(mode ? { mode } : {}),
       ...(source ? { source } : {}),
+      ...(adfMode ? { adfMode } : {}),
     },
     pipeline,
     batch: "none",

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { PublicAccount } from "@/lib/accounts";
+import type { SourceNameMap } from "@/lib/source-names";
 import {
   deleteScan,
   fetchMetadata,
@@ -44,7 +45,13 @@ function emptyDraft(): MetadataDraft {
   };
 }
 
-export function ScanApp({ accounts }: { accounts: PublicAccount[] }) {
+export function ScanApp({
+  accounts,
+  sourceNames,
+}: {
+  accounts: PublicAccount[];
+  sourceNames: SourceNameMap;
+}) {
   const { accountId, select, leave, touch } = useAccountSession();
 
   const [context, setContext] = useState<ScanContext | null>(null);
@@ -236,6 +243,7 @@ export function ScanApp({ accounts }: { accounts: PublicAccount[] }) {
           {context ? (
             <ScanPanel
               context={context}
+              sourceNames={sourceNames}
               busy={scanning}
               onScan={onScan}
               onReloadDevices={onReloadDevices}

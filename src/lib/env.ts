@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseAccounts, type Account } from "./accounts";
+import { parseSourceNames, type SourceNameMap } from "./source-names";
 
 const urlSchema = z
   .string()
@@ -12,6 +13,8 @@ const envSchema = z.object({
   PAPERLESS_INTERNAL_URL: urlSchema,
   PAPERLESS_PUBLIC_URL: urlSchema,
   PAPERLESS_ACCOUNTS: z.string().min(1, "ist nicht gesetzt"),
+  // Optional: ohne die Variable gelten die Standardnamen der Papierquellen.
+  SOURCE_NAME_MAPPINGS: z.string().optional(),
 });
 
 export type Env = {
@@ -19,6 +22,7 @@ export type Env = {
   paperlessInternalUrl: string;
   paperlessPublicUrl: string;
   accounts: Account[];
+  sourceNames: SourceNameMap;
 };
 
 export class EnvConfigError extends Error {
@@ -46,6 +50,7 @@ export function readEnv(source: Record<string, string | undefined>): Env {
     paperlessInternalUrl: result.data.PAPERLESS_INTERNAL_URL,
     paperlessPublicUrl: result.data.PAPERLESS_PUBLIC_URL,
     accounts: parseAccounts(result.data.PAPERLESS_ACCOUNTS),
+    sourceNames: parseSourceNames(result.data.SOURCE_NAME_MAPPINGS),
   };
 }
 

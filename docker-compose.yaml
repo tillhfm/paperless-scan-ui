@@ -56,6 +56,8 @@ services:
       # Ein Token je Konto; der Upload läuft mit dem Token des gewählten
       # Kontos, daraus ergibt sich der Besitzer in Paperless.
       PAPERLESS_ACCOUNTS: ${PAPERLESS_ACCOUNTS}
+      # Optional; leer gelassen gelten die Standardnamen der Papierquellen.
+      SOURCE_NAME_MAPPINGS: ${SOURCE_NAME_MAPPINGS}
       TZ: ${TZ}
     networks:
       - scan

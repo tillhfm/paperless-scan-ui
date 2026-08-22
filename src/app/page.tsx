@@ -9,5 +9,5 @@ export default function Page() {
   // Nur id und label gehen an den Browser — die Tokens bleiben hier.
   const accounts = toPublicAccounts(env().accounts);
 
-  return <ScanApp accounts={accounts} />;
+  return <ScanApp accounts={accounts} sourceNames={env().sourceNames} />;
 }

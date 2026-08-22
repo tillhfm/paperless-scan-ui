@@ -125,6 +125,7 @@ src/lib/accounts.ts     PAPERLESS_ACCOUNTS parsen; Tokens bleiben serverseitig
 src/lib/paperless.ts    Listen (paginiert), Upload, Task-Auswertung
 src/lib/scanservjs.ts   Kontext, Scan, Dateien, Vorschaubilder
 src/lib/presets.ts      Voreinstellungen auf die Fähigkeiten des Geräts abbilden
+src/lib/source-names.ts SOURCE_NAME_MAPPINGS: Anzeigenamen der Papierquellen
 src/lib/session.ts      Kontowahl mit 5-Minuten-Verfall
 src/app/api/…           Route Handler — nur hier werden Tokens angefasst
 src/components/…        AccountGate, ScanPanel, MetadataForm, StatusBanner,

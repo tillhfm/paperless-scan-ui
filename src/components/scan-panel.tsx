@@ -26,9 +26,11 @@ import {
   type PresetId,
 } from "@/lib/presets";
 import { humanizeLabel, type ScanContext, type ScanDevice, type ScanRequest } from "@/lib/scanservjs";
+import { sourceLabel, type SourceNameMap } from "@/lib/source-names";
 
 export type ScanPanelProps = {
   context: ScanContext;
+  sourceNames: SourceNameMap;
   busy: boolean;
   onScan: (request: ScanRequest) => void;
   onReloadDevices: () => void;
@@ -38,7 +40,13 @@ export type ScanPanelProps = {
  * Voreinstellungen als große Flächen, die echten Geräteparameter darunter
  * zum Aufklappen. Angeboten wird nur, was das Gerät laut /context kann.
  */
-export function ScanPanel({ context, busy, onScan, onReloadDevices }: ScanPanelProps) {
+export function ScanPanel({
+  context,
+  sourceNames,
+  busy,
+  onScan,
+  onReloadDevices,
+}: ScanPanelProps) {
   const [deviceId, setDeviceId] = useState(context.devices[0]?.id ?? "");
   const [presetId, setPresetId] = useState<PresetId>("dokument");
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -58,6 +66,7 @@ export function ScanPanel({ context, busy, onScan, onReloadDevices }: ScanPanelP
       ...(overrides.mode ? { mode: overrides.mode } : {}),
       ...(overrides.source ? { source: overrides.source } : {}),
       ...(overrides.resolution ? { resolution: Number(overrides.resolution) } : {}),
+      ...(overrides.adfMode ? { adfMode: overrides.adfMode } : {}),
       ...(overrides.pipeline ? { pipeline: overrides.pipeline } : {}),
     });
   }, [device, preset, overrides]);
@@ -129,18 +138,22 @@ export function ScanPanel({ context, busy, onScan, onReloadDevices }: ScanPanelP
       </fieldset>
 
       {sources.length > 1 && (
-        <Field label="Vorlage">
+        <Field label="Papierquelle">
           <Select
             value={overrides.source ?? request?.params.source ?? sources[0]}
             onValueChange={(value) => set("source", String(value))}
           >
             <SelectTrigger className="w-full">
-              <SelectValue />
+              {/* Nur die Anzeige wird übersetzt — der Wert bleibt der Rohwert
+                  des Geräts, sonst lehnt scanservjs den Request ab. */}
+              <SelectValue>
+                {(value: string | null) => (value ? sourceLabel(sourceNames, value) : "")}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {sources.map((value) => (
                 <SelectItem key={value} value={value}>
-                  {value}
+                  {sourceLabel(sourceNames, value)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -175,7 +188,7 @@ export function ScanPanel({ context, busy, onScan, onReloadDevices }: ScanPanelP
             <Field label="Einzug">
               <Choices
                 values={adfModes}
-                current={overrides.adfMode ?? adfModes[0]}
+                current={overrides.adfMode ?? request?.params.adfMode}
                 onSelect={(value) => set("adfMode", value)}
               />
             </Field>

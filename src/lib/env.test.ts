@@ -32,6 +32,21 @@ describe("readEnv", () => {
     );
   });
 
+  it("lässt SOURCE_NAME_MAPPINGS weg und liefert eine leere Zuordnung", () => {
+    expect(readEnv(base).sourceNames).toEqual({});
+  });
+
+  it("liest gesetzte Anzeigenamen der Papierquellen", () => {
+    const env = readEnv({ ...base, SOURCE_NAME_MAPPINGS: '{"ADF":"Einzug"}' });
+    expect(env.sourceNames).toEqual({ ADF: "Einzug" });
+  });
+
+  it("reicht Fehler aus den Anzeigenamen durch", () => {
+    expect(() => readEnv({ ...base, SOURCE_NAME_MAPPINGS: "nonsens" })).toThrow(
+      /SOURCE_NAME_MAPPINGS ist kein gültiges JSON/,
+    );
+  });
+
   it("reicht Fehler aus der Kontenkonfiguration durch", () => {
     expect(() => readEnv({ ...base, PAPERLESS_ACCOUNTS: "kein json" })).toThrow(
       /kein gültiges JSON/,
