@@ -1,0 +1,189 @@
+# ---------------------------------------------------------------------------
+# Eigene Scan-Oberfläche + Paperless-ngx
+#
+# Die Scans gehen NICHT mehr über einen Consume-Ordner, sondern über die
+# Paperless-REST-API — nur so lassen sich Tags, Typ, Korrespondent und
+# Besitzer beim Import mitgeben.
+#
+# Weder scanservjs noch die App veröffentlichen einen Port; erreichbar wird
+# die App über eine Caddy-Route im proxy-Netz:  reverse_proxy scan-ui:3000
+# Für Entwicklung und Ersteinrichtung: docker-compose.override.yml.example
+# ---------------------------------------------------------------------------
+networks:
+  # Gemeinsames Netz mit Caddy. Einmalig anlegen:  docker network create proxy
+  proxy:
+    external: true
+  # Internes Netz für Paperless <-> DB/Redis/Tika
+  paperless:
+    driver: bridge
+  # Nur zwischen der App und scanservjs
+  scan:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  paperless_data:
+  paperless_media:
+
+configs:
+  # Statische Scanner-Definition für sane-airscan.
+  # Verzichtet bewusst auf mDNS-Discovery (funktioniert im Docker-Bridge-Netz nicht).
+  airscan_conf:
+    content: |
+      [options]
+      discovery = disable
+
+      [devices]
+      "${SCANNER_NAME}" = ${SCANNER_ESCL_URL}, eSCL
+
+services:
+  # -------------------------------------------------------------------------
+  # Scan-Oberfläche (diese Anwendung)
+  # -------------------------------------------------------------------------
+  scan-ui:
+    build: .
+    container_name: scan-ui
+    restart: unless-stopped
+    depends_on:
+      - scanservjs
+    environment:
+      # Interne Servicenamen — nichts davon geht über das Hausnetz.
+      SCANSERVJS_URL: http://scanservjs:8080
+      PAPERLESS_INTERNAL_URL: http://paperless:8000
+      # Nur für die Links „In Paperless öffnen" im Browser.
+      PAPERLESS_PUBLIC_URL: ${PAPERLESS_URL}
+      # Ein Token je Konto; der Upload läuft mit dem Token des gewählten
+      # Kontos, daraus ergibt sich der Besitzer in Paperless.
+      PAPERLESS_ACCOUNTS: ${PAPERLESS_ACCOUNTS}
+      TZ: ${TZ}
+    networks:
+      - scan
+      - paperless
+      - proxy
+
+  # -------------------------------------------------------------------------
+  # Scanner-Anbindung — läuft headless, die eigene Weboberfläche bleibt zu
+  # -------------------------------------------------------------------------
+  scanservjs:
+    image: sbs20/scanservjs:latest
+    container_name: scanservjs
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    configs:
+      - source: airscan_conf
+        target: /etc/sane.d/airscan.conf
+    volumes:
+      # Zwischenablage für fertige Scans: scanservjs schreibt hierhin,
+      # scan-ui liest und löscht nach erfolgreichem Import.
+      - ${DATA_ROOT}/scans:/var/lib/scanservjs/output
+    networks:
+      - scan
+
+  # -------------------------------------------------------------------------
+  # Paperless-ngx
+  # -------------------------------------------------------------------------
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_started
+      gotenberg:
+        condition: service_started
+      tika:
+        condition: service_started
+    environment:
+      # --- Verbindungen ---
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DBHOST: db
+      PAPERLESS_DBNAME: paperless
+      PAPERLESS_DBUSER: paperless
+      PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD}
+      PAPERLESS_TIKA_ENABLED: 1
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+
+      # --- Reverse Proxy / URL ---
+      PAPERLESS_URL: ${PAPERLESS_URL}
+
+      # --- Erst-Admin ---
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
+
+      # --- Lokalisierung ---
+      PAPERLESS_TIME_ZONE: ${TZ}
+      PAPERLESS_OCR_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE}
+      PAPERLESS_OCR_LANGUAGES: ${PAPERLESS_OCR_LANGUAGES}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+
+      # Kein Consume-Ordner mehr — es gibt nur noch den Weg über die API.
+      # Diese eine Consumer-Variable bleibt trotzdem nötig: OHNE sie nimmt
+      # Paperless ein bereits vorhandenes Dokument ein zweites Mal an,
+      # statt den Upload als Duplikat abzulehnen (geprüft in 3.0.5,
+      # documents/consumer.py: pre_check_duplicate).
+      PAPERLESS_CONSUMER_DELETE_DUPLICATES: "true"
+
+      USERMAP_UID: ${PUID}
+      USERMAP_GID: ${PGID}
+    volumes:
+      - paperless_data:/usr/src/paperless/data
+      - paperless_media:/usr/src/paperless/media
+      - ${DATA_ROOT}/export:/usr/src/paperless/export
+    networks:
+      - proxy
+      - paperless
+    ports:
+      # Für die Ersteinrichtung: Admin-Login und API-Tokens erzeugen.
+      # Nach dem Caddy-Setup kann das weg.
+      - "8000:8000"
+
+  db:
+    image: docker.io/library/postgres:17
+    container_name: paperless-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperless"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - paperless
+
+  broker:
+    image: docker.io/library/redis:7
+    container_name: paperless-redis
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    networks:
+      - paperless
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: paperless-gotenberg
+    restart: unless-stopped
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-allow-list=file:///tmp/.*"
+    networks:
+      - paperless
+
+  tika:
+    image: docker.io/apache/tika:latest
+    container_name: paperless-tika
+    restart: unless-stopped
+    networks:
+      - paperless

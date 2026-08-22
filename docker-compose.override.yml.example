@@ -1,0 +1,16 @@
+# Ports für Entwicklung und Ersteinrichtung.
+#
+#   cp docker-compose.override.yml.example docker-compose.override.yml
+#   docker compose up -d
+#
+# Im laufenden Betrieb hinter Caddy wird diese Datei nicht gebraucht —
+# dann einfach löschen oder umbenennen.
+services:
+  scan-ui:
+    ports:
+      - "3000:3000"
+
+  scanservjs:
+    ports:
+      # Die scanservjs-Weboberfläche, z. B. um den Scanner zu prüfen.
+      - "8080:8080"
